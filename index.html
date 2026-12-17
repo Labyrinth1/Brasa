@@ -27,8 +27,8 @@ h1,h2{font-family:'Grenze Gotisch',Georgia,serif;font-weight:700;line-height:1.0
 </head>
 <body>
 <style>
-#stage{position:relative;overflow:hidden;width:100vw;height:100vh}
-#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#stage{position:fixed;inset:0;overflow:hidden}
+#cv{position:absolute;left:0;top:0;touch-action:none;display:block}
 #hud{position:absolute;inset:0 0 auto;padding:8px 10px;pointer-events:none}
 #hud .row{display:flex;align-items:center;gap:8px}
 .hp{flex:1;height:20px;border-radius:10px;background:#000a;position:relative;overflow:hidden;border:1px solid #fff2}
@@ -272,9 +272,11 @@ function makeItem(r){const slot=pick(Object.keys(SLOTS)),it={id:S.uid++,slot,r,l
 /* ---------- lienzo ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');
 const W=360;let H=640,SC=1,DPR=1,T=0;
-function resize(){const vw=innerWidth,vh=innerHeight;H=Math.round(clamp(W*vh/vw,600,820));SC=Math.min(vw/W,vh/H);DPR=Math.min(devicePixelRatio||1,3);
- const st=$('stage');st.style.width=W*SC+'px';st.style.height=H*SC+'px';cv.width=Math.round(W*SC*DPR);cv.height=Math.round(H*SC*DPR)}
-addEventListener('resize',resize);
+function resize(){const st=$('stage'),vw=st.clientWidth||innerWidth,vh=st.clientHeight||innerHeight;H=Math.round(clamp(W*vh/vw,600,820));SC=Math.min(vw/W,vh/H);DPR=Math.min(devicePixelRatio||1,3);
+ const cw=W*SC,chh=H*SC,l=(vw-cw)/2;Object.assign(cv.style,{width:cw+'px',height:chh+'px',left:l+'px'});Object.assign($('hud').style,{left:l+'px',width:cw+'px'});
+ cv.width=Math.round(cw*DPR);cv.height=Math.round(chh*DPR)}
+addEventListener('resize',resize);addEventListener('pageshow',resize);
+const stageRO=new ResizeObserver(()=>resize());stageRO.observe($('stage'));
 
 /* ---------- entrada ---------- */
 const inp={on:false,ox:0,oy:0,x:0,y:0,id:null},keys={};
