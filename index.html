@@ -132,9 +132,10 @@ h1,h2{font-family:'Grenze Gotisch',Georgia,serif;font-weight:700;line-height:1.0
   .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .st{background:#ffffff0a;border-radius:12px;padding:10px 12px;display:grid}
   .st small{color:var(--mut);font-size:13px}.st b{font-size:20px;color:var(--gold)}
-  .upg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:#ffffff0a;border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:10px}
+  .upg{display:grid;gap:10px;background:#ffffff0a;border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:10px}
   .upg small{display:block;color:var(--mut);font-size:13px}
-  .upg .buy{flex:none;padding:8px 14px}
+  .ub{display:flex;gap:8px}.ub .buy{flex:1}
+  .upg .sub{text-align:left}
   </style>
   <section id="t-hero" class="tab" hidden>
     <h2>Héroe</h2>
@@ -239,9 +240,10 @@ const LAY=[[],[[70,260,56,36],[234,260,56,36]],[[150,300,60,60]],[[60,200,40,40]
 /* ---------- guardado ---------- */
 const KEY='brasa-save-v1';
 let S;
-function fresh(){return{coins:999999999,gems:5000,inv:[],eq:{arma:null,armadura:null,anillo:null,amuleto:null},up:{atk:1,hp:1},ch:1,best:1,uid:1}}
+function fresh(){return{coins:999999999,gems:5000,inv:[],eq:{arma:null,armadura:null,anillo:null,amuleto:null},up:{atk:1,hp:1,rate:1,spd:1},ch:1,best:1,uid:1}}
 function load(d){
  try{const raw=d&&d.save?d.save:JSON.parse(localStorage.getItem(KEY)||'null');S=raw&&Array.isArray(raw.inv)?raw:fresh()}catch(e){S=fresh()}
+ S.up=Object.assign({atk:1,hp:1,rate:1,spd:1},S.up);
  if(!S.inv.length){const it={id:S.uid++,slot:'arma',k:'arco',name:'Arco de sauce',r:0,lv:1};S.inv.push(it);S.eq.arma=it.id}
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -264,6 +266,7 @@ function statLines(it){const t=stat(it),o=[];
 const byId=id=>S.inv.find(i=>i.id===id);
 function heroStats(){let atk=20+(S.up.atk-1)*6,hp=300+(S.up.hp-1)*40,rt=1,crit=.05,spd=0;
  for(const s in S.eq){const it=byId(S.eq[s]);if(!it)continue;const t=stat(it);atk+=t.atk||0;hp+=t.hp||0;crit+=t.crit||0;spd+=t.spd||0;if(t.rt)rt=t.rt}
+ rt*=1+.02*(S.up.rate-1);spd+=.01*(S.up.spd-1);
  return{atk,hp,rt,crit,spd}}
 function roll(w){let t=w.reduce((a,b)=>a+b),x=Math.random()*t;for(let i=0;i<w.length;i++){if((x-=w[i])<0)return i}return 0}
 function makeItem(r){const slot=pick(Object.keys(SLOTS)),it={id:S.uid++,slot,r,lv:1};
@@ -557,6 +560,8 @@ function setTab(t){tab=t;for(const b of document.querySelectorAll('#nav button')
 for(const b of document.querySelectorAll('#nav button'))b.onclick=()=>setTab(b.dataset.t);
 const icard=(it,note)=>`<button class="it" data-id="${it.id}" style="--rc:${RAR[it.r].c}">${ICON[it.slot]}<span>${it.name}</span><small>${note||RAR[it.r].n+' · Nv '+it.lv}</small></button>`;
 const chestSvg=c=>`<svg viewBox="0 0 64 52"><rect x="4" y="22" width="56" height="27" rx="4" fill="${c.c}"/><path d="M4 24a28 17 0 0 1 56 0z" fill="${c.c}"/><path d="M4 24a28 17 0 0 1 56 0" fill="none" stroke="${c.l}" stroke-width="3"/><rect x="4" y="22" width="56" height="4" fill="${c.l}"/><rect x="4" y="45" width="56" height="4" rx="2" fill="${c.l}"/><rect x="27" y="19" width="10" height="14" rx="2" fill="#ffd27a"/><circle cx="32" cy="27" r="2" fill="#3a2a10"/></svg>`;
+const UPG=[['atk','Entrenar puntería','+6 de ataque por nivel',0],['hp','Fortalecer raíces','+40 de vida por nivel',0],['rate','Cuerda tensa','+2% de velocidad de ataque por nivel',101],['spd','Paso ligero','+1% de velocidad de movimiento por nivel',51]];
+function upCost(k,n){const mx=(UPG.find(u=>u[0]===k)||[])[3],lv=S.up[k];if(mx)n=Math.max(0,Math.min(n,mx-lv));let c=0;for(let i=0;i<n;i++)c+=5000*(lv+i);return[c,n]}
 function renderMenu(){$('mc').textContent=fmt(S.coins);$('mg').textContent=fmt(S.gems);
  if(tab==='home'){$('chName').textContent='Capítulo '+S.ch;$('chDesc').textContent=THEMES[(S.ch-1)%3].n+(S.ch>3?' · más difícil':'');$('chPrev').disabled=S.ch<=1;$('chNext').disabled=S.ch>=S.best}
  if(tab==='chest')$('chests').innerHTML=CHESTS.map((c,i)=>`<div class="chest">${chestSvg(c)}<div><b>${c.n}</b><small>${c.w.map((w,r)=>w?`<span style="color:${RAR[r].c}">${RAR[r].n} ${w}%</span>`:'').filter(Boolean).join(' · ')}</small><div class="bt"><button class="buy" data-c="${i}" data-n="1"><b class="coin"></b>${fmt(c.p)}</button><button class="buy x10" data-c="${i}" data-n="10">×10 · ${fmt(c.p*10)}</button></div></div></div>`).join('');
@@ -566,7 +571,7 @@ function renderMenu(){$('mc').textContent=fmt(S.coins);$('mg').textContent=fmt(S
   $('inv').innerHTML=list.slice(0,240).map(i=>icard(i)).join('')+(list.length>240?`<div class="empty">+${list.length-240} más</div>`:'')}
  if(tab==='hero'){const h=heroStats();
   $('stats').innerHTML=[['Ataque',fmt(h.atk)],['Vida',fmt(h.hp)],['Crítico',Math.round(h.crit*100)+'%'],['Cadencia','×'+h.rt.toFixed(2)],['Velocidad','+'+Math.round(h.spd*100)+'%'],['Capítulo máx.',S.best]].map(([a,b])=>`<div class="st"><small>${a}</small><b>${b}</b></div>`).join('');
-  $('upgs').innerHTML=[['atk','Entrenar puntería','+6 de ataque por nivel'],['hp','Fortalecer raíces','+40 de vida por nivel']].map(([k,n,d])=>`<div class="upg"><div><b>${n} · Nv ${S.up[k]}</b><small>${d}</small></div><button class="buy" data-u="${k}"><b class="coin"></b>${fmt(5000*S.up[k])}</button></div>`).join('')}}
+  $('upgs').innerHTML=UPG.map(([k,n,d,mx])=>{const lv=S.up[k],full=mx&&lv>=mx,c10=upCost(k,10);return`<div class="upg"><div><b>${n} · Nv ${lv}${mx?' / '+mx:''}</b><small>${d}</small></div>${full?'<p class="sub">Nivel máximo</p>':`<div class="ub"><button class="buy" data-u="${k}" data-n="1"><b class="coin"></b>${fmt(upCost(k,1)[0])}</button><button class="buy x10" data-u="${k}" data-n="10">+${c10[1]} · ${fmt(c10[0])}</button></div>`}</div>`}).join('')}}
 $('chPrev').onclick=()=>{S.ch=Math.max(1,S.ch-1);save();renderMenu()};
 $('chNext').onclick=()=>{S.ch=Math.min(S.best,S.ch+1);save();renderMenu()};
 $('play').onclick=()=>{$('menu').hidden=true;$('hud').hidden=false;newRun()};
@@ -587,7 +592,7 @@ function itemDetail(id){const it=byId(id);if(!it)return;const eq=S.eq[it.slot]==
 $('t-gear').addEventListener('click',e=>{const b=e.target.closest('.it');if(b)itemDetail(+b.dataset.id)});
 $('bestB').onclick=()=>{for(const s in SLOTS){const best=S.inv.filter(i=>i.slot===s).sort((a,b)=>power(b)-power(a))[0];if(best)S.eq[s]=best.id}save();renderMenu();toast('Mejor equipo puesto')};
 $('junkB').onclick=()=>{const eqIds=new Set(Object.values(S.eq)),n=S.inv.length;S.inv=S.inv.filter(i=>i.r>1||eqIds.has(i.id));save();renderMenu();toast(`Descartadas ${n-S.inv.length} piezas`)};
-$('upgs').onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;const k=b.dataset.u,c=5000*S.up[k];if(S.coins<c)return toast('No tienes monedas suficientes');S.coins-=c;S.up[k]++;save();renderMenu()};
+$('upgs').onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;const k=b.dataset.u,[c,n]=upCost(k,+b.dataset.n||1);if(!n)return;if(S.coins<c)return toast('No tienes monedas suficientes');S.coins-=c;S.up[k]+=n;save();renderMenu()};
 $('refill').onclick=()=>{S.coins=Math.max(S.coins,999999999);save();renderMenu();toast('Monedas al máximo')};
 
 /* ---------- arranque ---------- */
